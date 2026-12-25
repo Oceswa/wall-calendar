@@ -42,16 +42,33 @@ async function find(q) {
 }
 
 // Stay-open log: a heartbeat every 10 s, so the next visit can say how long the last run lasted and whether it froze.
+const keep = /silk/i.test(navigator.userAgent) || new URLSearchParams(location.search).get("keep") === "1" ? { on: null } : null;
 const old = store.get("run"), run = { from: Date.now(), last: Date.now(), gap: 0 };
 const dur = (ms) => { const m = Math.floor(ms / 6e4); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`; };
 let prev = old && old.last - old.from > 6e4 ? old : store.get("prev"); if (prev) store.set("prev", prev);
 function status() {
   const el = card.shadowRoot.querySelector(".st"); if (!el) return;
-  el.innerHTML = `Sample events<br>Open for ${dur(Date.now() - run.from)}${run.gap > 6e4 ? `, longest freeze ${dur(run.gap)}` : ""}${prev ? `<br>Last time: ${dur(prev.last - prev.from)}` : ""}<br><button>${store.get("place") ? "Change city" : "Set city for weather"}</button>`;
+  el.innerHTML = `Sample events<br>Open for ${dur(Date.now() - run.from)}${run.gap > 6e4 ? `, longest freeze ${dur(run.gap)}` : ""}${prev ? `<br>Last time: ${dur(prev.last - prev.from)}` : ""}${keep ? `<br>${keep.on ? "Stay-open is on" : "Tap the screen once to stay open"}` : ""}<br><button>${store.get("place") ? "Change city" : "Set city for weather"}</button>`;
   el.querySelector("button").onclick = () => { dlg.hidden = false; dlg.querySelector("input").focus(); };
 }
 setInterval(() => { const n = Date.now(); run.gap = Math.max(run.gap, n - run.last - 1e4); run.last = n; store.set("run", run); status(); }, 1e4);
 store.set("run", run); status();
+
+// Echo Shows close Silk after a few idle minutes. Playing silent audio makes Silk count as in use (idea from the MIT-licensed
+// gitlab.com/DaGammla/keep-silk-open; own code). Browsers only allow sound after a tap. Runs in Silk, or anywhere with ?keep=1.
+function silence(sec, rate = 8000) { // 8-bit mono WAV; 128 is silence
+  const n = sec * rate, b = new Uint8Array(44 + n).fill(128), v = new DataView(b.buffer), t = (o, x) => [...x].forEach((c, i) => { b[o + i] = c.charCodeAt(0); });
+  t(0, "RIFF"); v.setUint32(4, 36 + n, true); t(8, "WAVEfmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, rate, true); v.setUint32(28, rate, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true); t(36, "data"); v.setUint32(40, n, true);
+  return new Blob([b], { type: "audio/wav" });
+}
+if (keep) {
+  const a = document.createElement("audio"), src = URL.createObjectURL(silence(60)); document.body.append(a);
+  const play = () => { a.src = src; a.play().catch(() => {}); };
+  a.onplaying = () => { keep.on = true; status(); }; a.onended = play; a.onpause = () => { if (!a.ended) { keep.on = false; status(); } };
+  document.addEventListener("click", () => { if (a.paused) play(); }, true);
+  setInterval(() => { if (keep.on === false && document.visibilityState === "visible") play(); }, 3e4); // Alexa talking can pause it
+}
 
 // Ask the browser to keep the screen on, where it can.
 const awake = () => { if (document.visibilityState === "visible") navigator.wakeLock?.request("screen").catch(() => {}); };
