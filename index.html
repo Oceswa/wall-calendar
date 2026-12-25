@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Wall Calendar</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no"><meta name="robots" content="noindex"><meta name="theme-color" content="#0b0c0e">
+<link rel="icon" href="icon.svg"><link rel="manifest" href="manifest.json">
+<style>html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;background:#0b0c0e;color:#eceef0}
+#city{position:fixed;inset:0;z-index:9;display:flex;align-items:center;justify-content:center;background:rgba(5,6,7,.88);font:500 26px "Barlow Condensed",sans-serif}#city[hidden]{display:none}
+#city form{width:min(600px,86vw);background:#1c1f23;border-left:8px solid #e07b2c;padding:30px}#city label{display:block;font-size:36px;font-weight:700;margin-bottom:16px}
+#city input,#city button{font:inherit;box-sizing:border-box;padding:12px 14px;border:0;color:inherit}#city input{width:100%;background:#0b0c0e;margin-bottom:14px}
+#city button{background:#e07b2c;color:#0b0c0e;font-weight:700;margin-right:10px}#city button[type=button]{background:#2a2e33;color:#eceef0}#city p{margin:14px 0 0;color:#e07b2c;min-height:30px}</style></head>
+<body><gunmetal-calendar></gunmetal-calendar>
+<div id="city" hidden><form><label for="q">Which city is the weather for?</label><input id="q" autocomplete="off" placeholder="City"><button>Save</button><button type="button">Cancel</button><p role="status"></p></form></div>
+<script type="module" src="app.js"></script></body></html>
