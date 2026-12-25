@@ -29,8 +29,9 @@ weather(); setInterval(weather, 9e5);
 
 const dlg = document.getElementById("city"), msg = dlg.querySelector("p");
 dlg.querySelector("[type=button]").onclick = () => { dlg.hidden = true; };
-dlg.querySelector("form").onsubmit = async (e) => {
-  e.preventDefault(); const q = dlg.querySelector("input").value.trim(); if (!q) return; msg.textContent = "Looking…";
+dlg.querySelector("form").onsubmit = (e) => { e.preventDefault(); find(dlg.querySelector("input").value.trim()); };
+async function find(q) {
+  if (!q) return; msg.textContent = "Looking…";
   try {
     const [name, ...rest] = q.split(","), hint = rest.join(" ").trim().toLowerCase();
     const l = (await (await fetch(`https://geocoding-api.open-meteo.com/v1/search?count=10&name=${encodeURIComponent(name)}`, { signal: AbortSignal.timeout?.(12000) })).json()).results || [];
@@ -38,7 +39,7 @@ dlg.querySelector("form").onsubmit = async (e) => {
     if (!g) { msg.textContent = "No city by that name. Check the spelling."; return; }
     store.set("place", { lat: g.latitude, lon: g.longitude, cc: g.country_code, name: g.name }); msg.textContent = ""; dlg.hidden = true; await weather(); status();
   } catch { msg.textContent = "Couldn't reach the weather service. Try again."; }
-};
+}
 
 // Stay-open log: a heartbeat every 10 s, so the next visit can say how long the last run lasted and whether it froze.
 const old = store.get("run"), run = { from: Date.now(), last: Date.now(), gap: 0 };
@@ -55,3 +56,7 @@ store.set("run", run); status();
 // Ask the browser to keep the screen on, where it can.
 const awake = () => { if (document.visibilityState === "visible") navigator.wakeLock?.request("screen").catch(() => {}); };
 document.addEventListener("visibilitychange", awake); awake();
+
+// A link can carry the city: ?city=Paris. A city picked on the screen wins after that.
+const linkCity = new URLSearchParams(location.search).get("city");
+if (linkCity && !store.get("place")) find(linkCity.trim().slice(0, 80));
