@@ -16,7 +16,7 @@ async function weather() {
   const p = store.get("place"); if (!p) return;
   try {
     const u = /^(US|LR|MM)$/.test(p.cc) ? "fahrenheit" : "celsius";
-    const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${p.lat}&longitude=${p.lon}&current=temperature_2m,weather_code,is_day&hourly=temperature_2m,weather_code,is_day&daily=weather_code,temperature_2m_max,temperature_2m_min&temperature_unit=${u}&timeformat=unixtime&timezone=auto&forecast_days=6`);
+    const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${p.lat}&longitude=${p.lon}&current=temperature_2m,weather_code,is_day&hourly=temperature_2m,weather_code,is_day&daily=weather_code,temperature_2m_max,temperature_2m_min&temperature_unit=${u}&timeformat=unixtime&timezone=auto&forecast_days=6`, { signal: AbortSignal.timeout?.(20000) });
     if (!r.ok) throw new Error(r.status); const d = await r.json();
     const states = { [W]: { state: cond(d.current.weather_code, d.current.is_day), attributes: { temperature: d.current.temperature_2m } } };
     card._fc.hourly = d.hourly.time.map((t, i) => ({ datetime: t * 1000, temperature: d.hourly.temperature_2m[i], condition: cond(d.hourly.weather_code[i], d.hourly.is_day[i]) }));
@@ -33,7 +33,7 @@ dlg.querySelector("form").onsubmit = async (e) => {
   e.preventDefault(); const q = dlg.querySelector("input").value.trim(); if (!q) return; msg.textContent = "Looking…";
   try {
     const [name, ...rest] = q.split(","), hint = rest.join(" ").trim().toLowerCase();
-    const l = (await (await fetch(`https://geocoding-api.open-meteo.com/v1/search?count=10&name=${encodeURIComponent(name)}`)).json()).results || [];
+    const l = (await (await fetch(`https://geocoding-api.open-meteo.com/v1/search?count=10&name=${encodeURIComponent(name)}`, { signal: AbortSignal.timeout?.(12000) })).json()).results || [];
     const g = l.find((x) => hint && `${x.admin1} ${x.country} ${x.country_code}`.toLowerCase().includes(hint)) || l[0];
     if (!g) { msg.textContent = "No city by that name. Check the spelling."; return; }
     store.set("place", { lat: g.latitude, lon: g.longitude, cc: g.country_code, name: g.name }); msg.textContent = ""; dlg.hidden = true; await weather(); status();
